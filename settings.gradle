@@ -13,4 +13,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "MG-Android"
-include ':app'
+include(":app")
