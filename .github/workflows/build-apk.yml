@@ -19,11 +19,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Inspect project structure
+        run: |
+          pwd
+          ls -la
+          ls -la app 2>/dev/null || echo "NO_APP_DIR"
+          ls -la app/src/main 2>/dev/null || echo "NO_MAIN_DIR"
+
       - name: Set up Android SDK & Build Debug APK
         env:
           ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
+          set -e
           mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
           if [ ! -d "$ANDROID_SDK_ROOT/cmdline-tools/latest" ]; then
             curl -fsSL https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o /tmp/cmdtools.zip
@@ -34,10 +42,25 @@ jobs:
           yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null || true
           sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+
           GRADLE_VERSION=8.7
           curl -fsSL "https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip" -o /tmp/gradle.zip
           unzip -qo /tmp/gradle.zip -d /tmp/gradle
-          /tmp/gradle/gradle-${GRADLE_VERSION}/bin/gradle assembleDebug --stacktrace --no-daemon
+
+          GRADLE_BIN="/tmp/gradle/gradle-${GRADLE_VERSION}/bin/gradle"
+          "$GRADLE_BIN" projects --no-daemon || true
+
+          set +e
+          "$GRADLE_BIN" :app:assembleDebug --no-daemon --console=plain > /tmp/gradle.log 2>&1
+          EXIT_CODE=$?
+          set -e
+
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== ROOT CAUSE ==="
+            grep -n -C 5 -E "What went wrong:|Task .* not found|Could not|Plugin .* was not found|Namespace not specified|AndroidManifest.xml" /tmp/gradle.log | head -n 60 || tail -n 60 /tmp/gradle.log
+            exit "$EXIT_CODE"
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
