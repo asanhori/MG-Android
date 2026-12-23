@@ -95,6 +95,8 @@ jobs:
           "$AAPT2" compile --dir /tmp/apk_build/res -o /tmp/apk_build/compiled.zip
           "$AAPT2" link -o /tmp/apk_build/unsigned.apk \
             -I "$PLATFORM_JAR" \
+            --min-sdk-version 21 \
+            --target-sdk-version 34 \
             --manifest /tmp/apk_build/AndroidManifest.xml \
             --java /tmp/apk_build/gen \
             /tmp/apk_build/compiled.zip
